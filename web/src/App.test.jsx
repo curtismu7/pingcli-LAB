@@ -78,28 +78,28 @@ describe("shell, Real-or-mock modal and mode", () => {
     expect(main.firstElementChild).toHaveClass("page-head");
     expect(screen.queryByTestId("banner")).toBeNull();
     expect(main.querySelector(".banner")).toBeNull();
-    const modal = screen.getByTestId("mode-modal");
+    const modal = await screen.findByTestId("mode-modal");
     expect(modal).toHaveAttribute("data-mode", "mock");
     expect(modal).toHaveTextContent("MOCK");
-    await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveTextContent(MODE_LINES.mock));
+    expect(modal).toHaveTextContent(MODE_LINES.mock);
     expect(screen.getByTestId("mode-badge").textContent).toBe("Mock");
     expect(within(bar).getByTestId("nav-commands")).toHaveAttribute("aria-current", "page");
   });
 
-  test("until /api/info answers the modal says MOCK with the unknown line; when the server never answers it stays MOCK", async () => {
+  test("until /api/info answers there is no modal (the mode is not known); when the server never answers there is still none", async () => {
     let release; const held = new Promise((r) => { release = r; });
     vi.stubGlobal("fetch", (u, o) => (String(u).includes("/api/info") ? held.then(() => server.fetch(u, o)) : server.fetch(u, o)));
     render(<App />);
-    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
-    expect(screen.getByTestId("mode-modal")).toHaveTextContent(MODE_LINES.unknown);
+    await screen.findByTestId("mode-select");
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
     release();
     await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveTextContent(MODE_LINES.mock));
     cleanup();
     vi.stubGlobal("fetch", (u, o) => (String(u).includes("/api/info") ? Promise.reject(new Error("down")) : server.fetch(u, o)));
     render(<App />);
     expect(await screen.findByRole("alert")).toHaveTextContent(/Could not reach the lab server/);
-    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
-    expect(screen.getByTestId("mode-modal")).toHaveTextContent(MODE_LINES.unknown);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
   });
 
   test("Got it closes the modal, Escape closes it too, and a fresh render in the same session does not bring it back", async () => {
@@ -117,18 +117,20 @@ describe("shell, Real-or-mock modal and mode", () => {
     expect(screen.queryByTestId("mode-modal")).toBeNull();
   });
 
-  test("a server that is already Real shows MOCK until /api/info answers, then REAL with the Real line", async () => {
+  test("a server that is already Real shows no modal until /api/info answers, then REAL with the Real line", async () => {
     server = fakeServer({ realAvailable: true }); server.mode = "real";
     let release; const held = new Promise((r) => { release = r; });
     vi.stubGlobal("fetch", (u, o) => (String(u).includes("/api/info") ? held.then(() => server.fetch(u, o)) : server.fetch(u, o)));
     render(<App />);
-    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
+    await screen.findByTestId("mode-select");
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
     release();
     await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
     expect(screen.getByTestId("mode-modal")).toHaveTextContent("REAL");
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(MODE_LINES.real);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/write-only/);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/only the 14 read-only commands/i);
+    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/hops inside pingcli on the Trace tab are described, not observed/);
   });
 
   test("Real unconfigured: the Real button is disabled with the how-to as its tooltip, and the how-to card shows", async () => {

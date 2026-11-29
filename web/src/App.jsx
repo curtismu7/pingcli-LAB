@@ -18,12 +18,11 @@ export const TABS = [
   { id: "trace", label: "Trace", title: "Hops of the last run" },
   { id: "talk", label: "Talk track", title: "Talk track" },
 ];
-// The Real-or-mock modal's lines (it replaced the simulation banner). It never claims Real before the server has said so: until /api/info answers
-// (or if it fails) the modal says MOCK with the "unknown" line. The server still sends a `banner` string in /api/info (its tests pin it); the page no longer reads it.
+// The Real-or-mock modal's lines (it replaced the long simulation text). It never claims a mode before the server has said so: until /api/info answers
+// (or if it fails) the mode is null and the modal shows nothing. The server still sends a `banner` string in /api/info (its tests pin it); the page no longer reads it.
 export const MODE_LINES = {
-  unknown: "MOCK until the server says otherwise: canned pingcli output, nothing leaves this machine.",
   mock: "No pingcli binary runs and nothing leaves this machine. Every output is canned, shaped like pingcli 1.2.0 output, with made-up ids and .example hosts; the token request is simulated.",
-  real: "The pingcli binary this lab is configured with runs against YOUR PingOne environment with worker client credentials from your settings, and the page flags a version that is not 1.2.0. Only the 14 read-only commands can run; the client secret is write-only, never shown, logged or returned.",
+  real: "The pingcli binary this lab is configured with runs against YOUR PingOne environment with worker client credentials from your settings, and the page flags a version that is not 1.2.0. Only the 14 read-only commands can run; the client secret is write-only, never shown, logged or returned. The hops inside pingcli on the Trace tab are described, not observed.",
 };
 // Presenter mode: which talk-track sections go with which tab.
 const SAY = { commands: ["Install, configure, authenticate", "Read the directory"], story: ["Open"], diagram: ["Follow the hops"], trace: ["Follow the hops"] };
@@ -155,7 +154,7 @@ export default function App() {
         </div>
         <p className="muted foot">Talk track: <a href="#talk" onClick={(e) => { e.preventDefault(); go("talk"); }}>on screen</a> or <code>docs/talk-track.md</code>. Keys: P presenter, Esc leave.</p>
       </main>
-      <ModeModal mode={real ? "real" : "mock"} lines={{ mock: info ? MODE_LINES.mock : MODE_LINES.unknown, real: MODE_LINES.real }} storageKey="pcli-mode" />
+      <ModeModal mode={info ? (real ? "real" : "mock") : null} lines={{ mock: MODE_LINES.mock, real: MODE_LINES.real }} storageKey="pcli-mode" />
     </div>
   );
 }
