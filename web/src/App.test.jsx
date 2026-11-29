@@ -129,8 +129,8 @@ describe("shell, Real-or-mock modal and mode", () => {
     expect(screen.getByTestId("mode-modal")).toHaveTextContent("REAL");
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(MODE_LINES.real);
     expect(screen.getByTestId("mode-modal")).toHaveTextContent(/write-only/);
-    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/only the 14 read-only commands/i);
-    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/hops inside pingcli on the Trace tab are described, not observed/);
+    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/only the 14 allow-listed commands can run: read-only, apart from a skill install that writes to a temporary folder/i);
+    expect(screen.getByTestId("mode-modal")).toHaveTextContent(/trace hops inside pingcli are described, not observed/i);
   });
 
   test("Real unconfigured: the Real button is disabled with the how-to as its tooltip, and the how-to card shows", async () => {

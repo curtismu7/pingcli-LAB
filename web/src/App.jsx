@@ -22,7 +22,7 @@ export const TABS = [
 // (or if it fails) the mode is null and the modal shows nothing. The server still sends a `banner` string in /api/info (its tests pin it); the page no longer reads it.
 export const MODE_LINES = {
   mock: "No pingcli binary runs and nothing leaves this machine. Every output is canned, shaped like pingcli 1.2.0 output, with made-up ids and .example hosts; the token request is simulated.",
-  real: "The pingcli binary this lab is configured with runs against YOUR PingOne environment with worker client credentials from your settings, and the page flags a version that is not 1.2.0. Only the 14 read-only commands can run; the client secret is write-only, never shown, logged or returned. The hops inside pingcli on the Trace tab are described, not observed.",
+  real: "The pingcli binary you configured runs against YOUR PingOne environment with your worker client credentials; the page flags a version other than 1.2.0. Only the 14 allow-listed commands can run: read-only, apart from a skill install that writes to a temporary folder. The client secret is write-only. Trace hops inside pingcli are described, not observed.",
 };
 // Presenter mode: which talk-track sections go with which tab.
 const SAY = { commands: ["Install, configure, authenticate", "Read the directory"], story: ["Open"], diagram: ["Follow the hops"], trace: ["Follow the hops"] };
