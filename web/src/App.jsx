@@ -144,6 +144,8 @@ export default function App() {
             {story.talkTrack.filter((t) => (SAY[tab] || ["Open"]).includes(t.title)).map((t) => <p key={t.title}><strong>{t.title}.</strong> {t.say}</p>)}
           </aside>
         )}
+        {/* Mock only: the cast is invented, so Real never says it runs the visitor's own environment. */}
+        {tab === "commands" && !presenter && story && info?.mode === "mock" && <p className="lede" data-testid="brand-intro">{story.intro}</p>}
         <div role="region" aria-label={current.label}>
           {/* Kept mounted on every tab, so a run streams on while the presenter shows the trace or the diagram. */}
           <div hidden={tab !== "commands"}><ErrorBoundary resetKey={`${dataSignal}-${resetSignal}`} title="The command panel could not be shown" testId="commands-error"><PingCliPage info={info} vertical={vertical} dataSignal={dataSignal} resetSignal={resetSignal} presenter={presenter} onRunDone={setLastRun} focusKey={focusKey} /></ErrorBoundary></div>
