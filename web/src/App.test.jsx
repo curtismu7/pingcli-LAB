@@ -511,6 +511,27 @@ describe("demo extras", () => {
     expect(screen.getByTestId("nav-commands")).toHaveAttribute("aria-current", "page");
   });
 
+  // The first page (Commands) has no business text of its own, so the story's intro is shown there too.
+  test("the Commands page names the brand in Mock, follows the vertical, and shows it once", async () => {
+    render(<App />);
+    expect(await screen.findByTestId("brand-intro")).toHaveTextContent("AirGuard Airlines");
+    expect(screen.getByTestId("brand-intro")).toBeVisible();
+    fireEvent.change(screen.getByTestId("vertical"), { target: { value: "banking" } });
+    await waitFor(() => expect(screen.getByTestId("brand-intro")).toHaveTextContent("Fabrikam Bank"));
+    expect(screen.getByTestId("brand-intro")).not.toHaveTextContent("AirGuard");
+    fireEvent.click(screen.getByTestId("nav-story"));
+    expect(await screen.findByTestId("story")).toBeTruthy();
+    expect(screen.queryByTestId("brand-intro")).toBeNull();
+  });
+
+  test("in Real, the Commands page does not say the invented business runs your environment", async () => {
+    server = fakeServer({ realAvailable: true }); server.mode = "real"; vi.stubGlobal("fetch", server.fetch);
+    render(<App />);
+    await screen.findByTestId("vertical");
+    await waitFor(() => expect(screen.getByTestId("mode-select")).toHaveValue("real"));
+    expect(screen.queryByTestId("brand-intro")).toBeNull();
+  });
+
   test("presenter mode keeps the mode badge and shows the talk track; Escape leaves", async () => {
     render(<App />);
     await screen.findByTestId("mode-select");
