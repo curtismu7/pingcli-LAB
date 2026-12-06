@@ -93,6 +93,17 @@ test('scrubber review cases: escaped JSON, key and value on two lines, long whit
   assert.ok(!run([`${pad}"secret":${' '.repeat(200_000)}`, '"LEAK3c"}\n']).includes('LEAK3c'));
   assert.equal(run(['{"x\\"password": "keep"}\n']), '{"x\\"password": "keep"}\n', 'an escaped quote before the key is not a key');
   assert.equal(run(['{"a":"\\\\","secret":"v"}\n']), `{"a":"\\\\","secret":"${REDACTED}"}\n`, 'an escaped backslash before the quote is');
+  // Second review: escaped values that are cut off or carry an invalid inner escape fail closed; a value that never
+  // closes does not swallow later lines; long whitespace after "secret" used as a value keeps its newline.
+  for (const leak of ['{"error":"response body: {\\"clientSecret\\":\\"TRUNCSECRET","code":400}\n', '{"msg":"{\\"clientSecret\\":\\"ab\\\\\\nLEAKA\\"}"}\n']) {
+    for (let i = 0; i <= leak.length; i++) {
+      const out = run([leak.slice(0, i), leak.slice(i)]);
+      assert.ok(!out.includes('TRUNCSECRET') && !out.includes('LEAKA'), `fail-closed split ${i}: ${out}`);
+    }
+  }
+  assert.equal(run(['{"secret":"abc', 'def\nnext line\n']), `{"secret":"${REDACTED}\nnext line\n`);
+  const ws = `[\n  "secret"\n${' '.repeat(64)}]\n`;
+  assert.ok(run([ws]).startsWith('[\n  "secret"\n'), 'the newline after a long whitespace run is kept');
   // An unclosed secret value up to the byte cap, in 1 KiB chunks: bounded buffer, fast, and nothing of it comes out.
   const s = createScrubber(['some-needle-value']);
   const t0 = Date.now();
