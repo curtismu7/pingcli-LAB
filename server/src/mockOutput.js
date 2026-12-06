@@ -2,7 +2,7 @@
 // `agent-skills list`, `agent-skills install` and `config list-keys` replay output CAPTURED from the real pingcli 1.2.0
 // binary (pingcliCapture.js, 2026-11-09, no tenant). The tenant commands cannot be captured without a tenant: `pingone api`
 // prints the management-API response under data._embedded.<collection> and `environments list` prints data: [...], as the
-// AI-DEMO2 page and its tests parse them; those shapes and their field-level detail are UNVERIFIED until the owner's Real run.
+// AI-DEMO2 page and its tests parse them. A tenant run (2026-12-06) confirmed the shape; where Mock differs is in storyData.js FACTS output-shapes.
 // Every id is a made-up UUID derived from the cast; every host ends in .example.
 import { createHash } from 'node:crypto';
 import { COMMANDS } from './commands.js';

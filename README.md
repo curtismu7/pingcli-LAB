@@ -64,7 +64,7 @@ Open http://127.0.0.1:7806/ (the server serves the built page itself). `GET /api
 
 ## Honesty
 
-Product claims carry a status in `server/src/storyData.js`: `observed-in-AI-DEMO2` (named source file, still UNVERIFIED here), `UNVERIFIED`, or `lab` (pinned by this lab's tests). For example, "pingcli 1.2.0 env-scoped subcommands fail with worker client credentials, so the lab uses `pingone api`" was observed in AI-DEMO2 and is UNVERIFIED in this lab. `agent-skills list`, `agent-skills install` and `config list-keys` in Mock replay output captured from the real pingcli 1.2.0 binary on 2026-11-09 (no tenant; the install directory is shown as `<sandbox>`). The tenant commands' shapes follow the envelope the AI-DEMO2 page parses and stay UNVERIFIED until the owner's Real run.
+Product claims carry a status in `server/src/storyData.js`: `observed-in-AI-DEMO2` (named source file, still UNVERIFIED here), `captured`, `verified-real` (run against the owner's tenant, dated), `UNVERIFIED`, or `lab` (pinned by this lab's tests). The four tenant facts were checked on 2026-12-06; one AI-DEMO2 note did not hold (env-scoped subcommands work with `--environment-id`). `agent-skills list`, `agent-skills install` and `config list-keys` in Mock replay output captured from the real pingcli 1.2.0 binary on 2026-11-09 (no tenant; the install directory is shown as `<sandbox>`). The tenant commands' shapes were checked against a tenant; the Story tab's output-shapes fact lists where Mock differs.
 
 ## Catalog
 

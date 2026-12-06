@@ -3,6 +3,7 @@
 const STATUS = {
   "observed-in-AI-DEMO2": ["chip--info", "Observed in AI-DEMO2 (UNVERIFIED here)"],
   captured: ["chip--ok", "Captured from pingcli 1.2.0"],
+  "verified-real": ["chip--ok", "Checked against a tenant"],
   UNVERIFIED: ["chip--warn", "UNVERIFIED"],
   lab: ["chip--ok", "This lab (tested)"],
 };
