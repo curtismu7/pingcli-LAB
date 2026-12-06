@@ -76,6 +76,33 @@ test('scrubber: string values under a secret key (clientSecret, client_secret, s
   assert.equal(cut.push('{"clientSecret": "abcd') + cut.flush(), `{"clientSecret": "${REDACTED}`);
 });
 
+test('scrubber review cases: escaped JSON, key and value on two lines, long whitespace, no over-redaction, an open value stays cheap', () => {
+  const run = (parts) => { const s = createScrubber([]); return parts.map((p) => s.push(p)).join('') + s.flush(); };
+  // A response body printed as a string inside an error message (escaped JSON), at every split point.
+  const esc = `${JSON.stringify({ error: JSON.stringify({ clientSecret: 'LEAK2\\"q', other: 'keep' }) })}\n`;
+  for (let i = 0; i <= esc.length; i++) {
+    const out = run([esc.slice(0, i), esc.slice(i)]);
+    assert.ok(!out.includes('LEAK2'), `escaped split ${i}`);
+    assert.equal(JSON.parse(JSON.parse(out).error).clientSecret, REDACTED, `escaped split ${i}`);
+    assert.equal(JSON.parse(JSON.parse(out).error).other, 'keep');
+  }
+  assert.equal(run(['{"clientSecret":\n', '"LEAK1"}\n']), `{"clientSecret":\n"${REDACTED}"}\n`);
+  const pad = 'a'.repeat(70_000);
+  assert.ok(!run([`${pad}"clientSecret"${' '.repeat(40)}`, ': "LEAK3"}\n']).includes('LEAK3'));
+  assert.ok(!run([`${pad}"password":${' '.repeat(40)}`, '"LEAK3b"}\n']).includes('LEAK3b'));
+  assert.ok(!run([`${pad}"secret":${' '.repeat(200_000)}`, '"LEAK3c"}\n']).includes('LEAK3c'));
+  assert.equal(run(['{"x\\"password": "keep"}\n']), '{"x\\"password": "keep"}\n', 'an escaped quote before the key is not a key');
+  assert.equal(run(['{"a":"\\\\","secret":"v"}\n']), `{"a":"\\\\","secret":"${REDACTED}"}\n`, 'an escaped backslash before the quote is');
+  // An unclosed secret value up to the byte cap, in 1 KiB chunks: bounded buffer, fast, and nothing of it comes out.
+  const s = createScrubber(['some-needle-value']);
+  const t0 = Date.now();
+  let out = s.push('{"password":"');
+  for (let i = 0; i < 1024; i++) out += s.push('x'.repeat(1024));
+  out += s.push('"}\n') + s.flush();
+  assert.ok(Date.now() - t0 < 1000, `took ${Date.now() - t0} ms`);
+  assert.equal(out, `{"password":"${REDACTED}"}\n`);
+});
+
 test('scrubber forms: Basic-header base64(id:secret), URL- and form-encoded values are all redacted', () => {
   const id = 'client id/1'; const secret = 'p@ss word+=/x';
   const s = createScrubber(secretForms(id, secret));

@@ -29,41 +29,83 @@ export const REDACTED = '[redacted]';
 export const LONG_LINE = 64 * 1024;
 // String values under these JSON keys are hidden whatever they hold: PingOne returns other clients' secrets in clear
 // (an identity provider's clientSecret, seen in a tenant run on 2026-12-06), and the lab never knows those values.
+// Plain JSON ("key": "v") and JSON escaped inside a string (\"key\": \"v\") are both covered. A value still open is
+// replaced at once and the rest of it is dropped as it arrives, so a secret never sits in (or grows) the held buffer;
+// a key whose value has not started yet is held back; a long run of whitespace after a key shrinks to one space.
 export const SECRET_KEYS = Object.freeze(['clientSecret', 'client_secret', 'secret', 'password']);
-const KEYS = SECRET_KEYS.join('|');
-const KEY_START = new RegExp(`"(?:${KEYS})"\\s*:\\s*"`, 'g');
-const KEY_VALUE = new RegExp(`("(?:${KEYS})"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, 'g');
-const KEY_VALUE_AT = new RegExp(KEY_VALUE.source, 'y');
-const KEY_OPEN = new RegExp(`("(?:${KEYS})"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*\\\\?$`); // a value still open at the end
-const KEY_HOLD = Math.max(...SECRET_KEYS.map((k) => k.length)) + 16;
+const K = `(?:${SECRET_KEYS.join('|')})`;
+const LB = String.raw`(?<=(?:^|[^\\])(?:\\\\)*)`; // the quote is not itself escaped
+const PLAIN_BODY = String.raw`(?:[^"\\]|\\.)*`;
+const ESC_BODY = String.raw`(?:[^"\\]|\\[^"\\]|\\\\[^"\\]|\\\\\\[\\"])*`; // inner escapes inside an outer JSON string
+const PAIR = new RegExp(String.raw`${LB}("${K}"\s*:\s*)"${PLAIN_BODY}"|${LB}(\\"${K}\\"\s*:\s*)\\"${ESC_BODY}\\"`, 'g');
+const START = new RegExp(String.raw`${LB}(?:"${K}"\s*:\s*"|\\"${K}\\"\s*:\s*\\")`, 'g');
+const PENDING = new RegExp(String.raw`${LB}\\?"${K}\\?"\s*(?::\s*)?$`);
+const LONG_WS = new RegExp(String.raw`(${LB}\\?"${K}\\?"(?:\s*:)?)\s{64,}`, 'g');
+const KEY_HOLD = 128;
+const CLOSE = { plain: '"', escaped: '\\"' };
+
+// Scan an open value for its closing quote; st carries the escape state across chunks. Returns where the text after
+// the value starts, or -1 if the value is still open.
+function scanClose(text, from, st) {
+  for (let i = from; i < text.length; i++) {
+    const c = text[i];
+    if (st.mode === 'plain') {
+      if (st.esc) st.esc = false;
+      else if (c === '\\') st.esc = true;
+      else if (c === '"') return i + 1;
+    } else if (st.outerEsc) {
+      st.outerEsc = false;
+      if (c === '"') { if (!st.innerEsc) return i + 1; st.innerEsc = false; }
+      else if (c === '\\') st.innerEsc = !st.innerEsc;
+      else st.innerEsc = false;
+    } else if (c === '\\') st.outerEsc = true;
+    else if (c === '"') return i; // the outer string ended: malformed, keep that quote
+    else st.innerEsc = false;
+  }
+  return -1;
+}
+
 export function createScrubber(values) {
   const needles = [...new Set(values.filter((v) => typeof v === 'string' && v.length >= 4).flatMap((v) => [v, JSON.stringify(v).slice(1, -1)]))]
     .sort((a, b) => b.length - a.length);
   const hold = Math.max(needles.length ? Math.max(...needles.map((n) => n.length)) - 1 : 0, KEY_HOLD);
   let buf = '';
-  const clean = (s) => needles.reduce((acc, n) => acc.split(n).join(REDACTED), s).replace(KEY_VALUE, `$1"${REDACTED}"`);
-  // A long line is released in parts: never cut through a secret key or its value; cut before the key instead.
-  const safeCut = (cut) => {
-    for (const m of buf.matchAll(KEY_START)) {
-      if (m.index >= cut) break;
-      KEY_VALUE_AT.lastIndex = m.index;
-      const closed = KEY_VALUE_AT.exec(buf);
-      if (!closed || m.index + closed[0].length > cut) return m.index;
+  let drop = null; // { st }: inside a secret value that is being dropped
+  const clean = (s) => needles.reduce((acc, n) => acc.split(n).join(REDACTED), s)
+    .replace(LONG_WS, '$1 ')
+    .replace(PAIR, (m, plain, esc) => (plain !== undefined ? `${plain}"${REDACTED}"` : `${esc}\\"${REDACTED}\\"`));
+  // A secret value still open at the end of buf: keep its key, put the placeholder in and drop the rest as it comes.
+  const openValue = () => {
+    for (const m of buf.matchAll(START)) {
+      const st = { mode: m[0].startsWith('\\') ? 'escaped' : 'plain', esc: false, outerEsc: false, innerEsc: false };
+      const at = m.index + m[0].length;
+      if (scanClose(buf, at, st) < 0) { buf = buf.slice(0, at) + REDACTED; drop = { st }; return; }
     }
-    return cut;
   };
   return {
     push(text) {
+      if (drop) {
+        const rest = scanClose(text, 0, drop.st);
+        if (rest < 0) text = '';
+        else { text = CLOSE[drop.st.mode] + text.slice(rest); drop = null; }
+      }
       buf = clean(buf + text);
+      if (!drop) openValue();
       const nl = buf.lastIndexOf('\n');
       let cut = nl + 1;
-      if (buf.length - cut > LONG_LINE) cut = safeCut(buf.length - hold);
+      if (buf.length - cut > LONG_LINE) cut = buf.length - hold;
+      const p = PENDING.exec(buf);
+      if (p && p.index < cut) cut = p.index;
       if (cut <= 0) return '';
       const out = buf.slice(0, cut);
       buf = buf.slice(cut);
       return out;
     },
-    flush() { const out = clean(buf).replace(KEY_OPEN, `$1"${REDACTED}`); buf = ''; return out; },
+    flush() {
+      if (!drop) { buf = clean(buf); openValue(); }
+      const out = buf; buf = ''; drop = null;
+      return out;
+    },
     clean,
   };
 }
