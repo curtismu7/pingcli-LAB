@@ -58,13 +58,14 @@ test('docs/talk-track.md is exactly what the data generates (no drift)', () => {
 test('scenarios name allow-listed commands; facts carry a status, and observed ones name their AI-DEMO2 source', () => {
   assert.ok(SCENARIOS.length >= 5);
   for (const sc of SCENARIOS) assert.ok(Object.hasOwn(COMMANDS, sc.commandKey), sc.id);
-  const ok = new Set(['observed-in-AI-DEMO2', 'captured', 'UNVERIFIED', 'lab']);
+  const ok = new Set(['observed-in-AI-DEMO2', 'captured', 'verified-real', 'UNVERIFIED', 'lab']);
   for (const f of FACTS) {
     assert.ok(ok.has(f.status), f.id);
     if (f.status === 'observed-in-AI-DEMO2') { assert.match(f.source, /^AI-DEMO2 [\w/.-]+$/); assert.match(f.text, /UNVERIFIED in this lab/); }
     if (f.status === 'captured') assert.equal(f.source, 'pingcli 1.2.0, 2026-11-09');
+    if (f.status === 'verified-real') assert.match(f.source, /^pingcli 1\.2\.0 against the owner's tenant, \d{4}-\d{2}-\d{2}$/);
   }
-  assert.match(FACTS.find((f) => f.id === 'pingone-api-path').text, /pingcli 1\.2\.0 env-scoped subcommands .* fail with worker client credentials/);
+  assert.match(FACTS.find((f) => f.id === 'pingone-api-path').text, /work once they get --environment-id/);
 });
 
 test('the honesty banner is defined server-side for both modes and says what is simulated', () => {
@@ -86,8 +87,9 @@ test('customer.config can only set org, admin, envName and host, as short plain 
   } finally { fs.rmSync(file, { force: true }); }
 });
 
-test('the tenant-command shapes stay UNVERIFIED until the owner runs Real', () => {
-  assert.equal(FACTS.find((f) => f.id === 'output-shapes').status, 'UNVERIFIED');
+test('the tenant facts were checked against a tenant (2026-12-06) and say where Mock differs', () => {
+  for (const id of ['pingone-api-path', 'auth-login', 'env-vars-win', 'output-shapes']) assert.equal(FACTS.find((f) => f.id === id).status, 'verified-real', id);
+  assert.match(FACTS.find((f) => f.id === 'output-shapes').text, /Mock .* leaves out errors, meta and warnings/);
 });
 
 // The shared fictional airline (AIRLINE, from the copied brand file) is the default story; the older packs still work.

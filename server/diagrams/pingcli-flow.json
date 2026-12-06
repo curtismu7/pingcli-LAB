@@ -7,15 +7,15 @@
     "client": { "label": "Browser", "color": "grey" },
     "lab": { "label": "This lab", "color": "dark" },
     "cli": { "label": "Ping CLI", "color": "red" },
-    "pingone": { "label": "PingOne (SaaS)", "color": "blue" }
+    "pingone": { "label": "PingOne, PingFederate, AIC", "color": "blue" }
   },
   "nodes": [
     { "id": "browser", "label": "Browser: PingCLI Lab page", "group": "client", "x": 0, "y": 120 },
     { "id": "lab", "label": "Lab server (loopback, allow-list)", "group": "lab", "x": 300, "y": 120, "sub": ["14 fixed commands", "no shell", "secret scrubbed from output"] },
     { "id": "profile", "label": "Private profile (config.yaml, mode 600)", "group": "lab", "x": 300, "y": 300 },
     { "id": "pingcli", "label": "pingcli 1.2.0", "group": "cli", "x": 600, "y": 120 },
-    { "id": "auth", "label": "PingOne token endpoint", "group": "pingone", "x": 900, "y": 0 },
-    { "id": "api", "label": "PingOne management API", "group": "pingone", "x": 900, "y": 240 }
+    { "id": "auth", "label": "Token endpoint", "group": "pingone", "x": 900, "y": 0 },
+    { "id": "api", "label": "Management API", "group": "pingone", "x": 900, "y": 240 }
   ],
   "edges": [
     { "source": "browser", "target": "lab", "label": "GET /api/stream?commandKey=..." },

@@ -2,8 +2,8 @@
 // No free-form command ever runs: a caller sends only a key, the arguments are fixed here, and the binary is started
 // without a shell. The --config flag is added at run time by the Real runner and never shown.
 //
-// Env-scoped resource commands use `pingone api <uri>`: the AI-DEMO2 source records that pingcli 1.2.0's env-scoped
-// subcommands (`pingone users list ...`) fail with worker client credentials (observed in AI-DEMO2, UNVERIFIED here).
+// Env-scoped resource commands use `pingone api <uri>`, one shape for every resource. AI-DEMO2 recorded pingcli 1.2.0's
+// env-scoped subcommands as failing with worker credentials; a tenant run (2026-12-06) showed they work with --environment-id.
 // As in the source, only the PingOne and config commands get --config; version and agent-skills run without it (noConfig).
 export const ENV_PLACEHOLDER = '<environment-id>';
 export const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;

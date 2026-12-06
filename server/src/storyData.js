@@ -1,7 +1,7 @@
 // The story as data. {{cast}} tokens are filled per vertical (cast.js); a test fails on any token a vertical does not define.
 // Every product claim carries a status: `observed-in-AI-DEMO2` (named source file; still UNVERIFIED in this lab),
-// `captured` (output of the real pingcli 1.2.0 binary, no tenant, dated), `UNVERIFIED`, or `lab` (a property of this
-// lab's own code, pinned by its tests).
+// `captured` (output of the real pingcli 1.2.0 binary, no tenant, dated), `verified-real` (run against the owner's tenant,
+// dated), `UNVERIFIED`, or `lab` (a property of this lab's own code, pinned by its tests).
 import { AIRLINE, flightNumber } from './brand/airlineBrand.js';
 
 export const TITLE = 'PingCLI Lab';
@@ -14,14 +14,14 @@ export const BANNER = {
 };
 
 export const FACTS = [
-  { id: 'pingone-api-path', status: 'observed-in-AI-DEMO2', source: 'AI-DEMO2 demo_api_server/routes/pingcli.js',
-    text: 'pingcli 1.2.0 env-scoped subcommands (pingone users list ...) fail with worker client credentials, so the lab uses `pingone api <uri>`, which returns the management-API JSON under data._embedded. Observed in AI-DEMO2; UNVERIFIED in this lab.' },
-  { id: 'auth-login', status: 'observed-in-AI-DEMO2', source: 'AI-DEMO2 demo_api_server/routes/pingcli.js',
-    text: '`pingcli pingone auth login` with a client-credentials profile is non-interactive and stores a token under $HOME/.pingcli, so later commands succeed. Observed in AI-DEMO2; UNVERIFIED in this lab.' },
-  { id: 'env-vars-win', status: 'observed-in-AI-DEMO2', source: 'AI-DEMO2 demo_api_server/routes/pingcli.js',
-    text: 'PingOne environment variables take priority over the config file and conflict with it, so the lab strips them from the child environment. Observed in AI-DEMO2; UNVERIFIED in this lab.' },
-  { id: 'output-shapes', status: 'UNVERIFIED',
-    text: 'Mock output for the tenant commands (pingone api, environments list) follows the envelope the AI-DEMO2 page parses ({schemaVersion, status, message, data}); field-level detail (which attributes each resource has) is illustrative until the owner\'s Real run.' },
+  { id: 'pingone-api-path', status: 'verified-real', source: 'pingcli 1.2.0 against the owner\'s tenant, 2026-12-06',
+    text: 'With worker client credentials the env-scoped subcommands work once they get --environment-id: `pingone users list` without it exits 1 (INVALID_ARGUMENT, required flag environment-id not set), with it exits 0. AI-DEMO2 recorded them as failing; that did not hold here. The lab uses `pingone api <uri>`, one command shape for every resource, which returns the management-API JSON under data._embedded.' },
+  { id: 'auth-login', status: 'verified-real', source: 'pingcli 1.2.0 against the owner\'s tenant, 2026-12-06',
+    text: '`pingcli pingone auth login` with a client-credentials profile is non-interactive and stores the token in one file under $HOME/.pingcli/credentials (mode 600); later commands reuse it.' },
+  { id: 'env-vars-win', status: 'verified-real', source: 'pingcli 1.2.0 against the owner\'s tenant, 2026-12-06',
+    text: 'Environment variables beat the config file: with a good config file, a bogus PINGCLI_PINGONE_CLIENT_CREDENTIALS_CLIENT_SECRET, PINGCLI_PINGONE_ENVIRONMENT_ID or plain PINGONE_ENVIRONMENT_ID each makes auth login fail with invalid_client. So the lab strips them from the child environment.' },
+  { id: 'output-shapes', status: 'verified-real', source: 'pingcli 1.2.0 against the owner\'s tenant, 2026-12-06',
+    text: 'Real tenant commands return {schemaVersion 1.1, status, message, data, errors, meta, warnings}: lists under data._embedded.<collection>, and data as an array for environments list. Mock keeps the first four keys and leaves out errors, meta and warnings; Mock labels environments list 1.0. Mock fields are a subset of Real ones, except that Mock sign-on policies carry createdAt and updatedAt, which the first policy in the Real run did not have.' },
   { id: 'agent-skills', status: 'captured', source: 'pingcli 1.2.0, 2026-11-09',
     text: '`agent-skills list -O json` returns a 1.1 envelope whose message names each skill (data is null); `agent-skills install pingcli-usage` writes a SKILL.md and references into the output directory. Mock replays the captured output.' },
   { id: 'config-keys', status: 'captured', source: 'pingcli 1.2.0, 2026-11-09',
