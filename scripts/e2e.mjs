@@ -95,8 +95,8 @@ try {
     const light = await page.evaluate(() => document.documentElement.dataset.theme);
     await page.getByTestId('theme-select').selectOption('dark');
     const dark = await page.evaluate(() => document.documentElement.dataset.theme);
-    // Light = no data-theme attribute (undefined); dark sets it.
-    expect(light === undefined && dark === 'dark', `light=${light} dark=${dark}`);
+    // Both are named: the shared sheet goes dark under a dark system setting unless data-theme="light" is set.
+    expect(light === 'light' && dark === 'dark', `light=${light} dark=${dark}`);
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(bg !== 'rgb(252, 252, 252)', 'body did not change colour');
   });
