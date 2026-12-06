@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { CAST_TOKENS, DEFAULT_CAST, DEFAULT_VERTICAL, VERTICALS, fill, loadCast, unfilled, verticalFrom } from '../src/cast.js';
 import { buildStory, rawStory, renderTalkTrackMarkdown } from '../src/story.js';
 import { COMMANDS } from '../src/commands.js';
-import { BANNER, FACTS, SCENARIOS } from '../src/storyData.js';
+import { BANNER, FACTS, SCENARIOS, TALK_TRACK, VERTICAL_STORY } from '../src/storyData.js';
 import { rawDiagram } from '../src/diagramData.js';
 import { COMMAND_KEYS } from '../src/commands.js';
 import { mockOutput } from '../src/mockOutput.js';
@@ -16,9 +16,32 @@ test('every {{token}} in the story and the diagram is defined in every vertical 
   assert.ok(/\{\{cast/.test(text));
   for (const [name, cast] of Object.entries(VERTICALS)) {
     assert.deepEqual(unfilled(text, cast), [], name);
+    assert.deepEqual(unfilled(JSON.stringify(rawStory(name)), cast), [], `${name} (its own wording)`);
     for (const t of CAST_TOKENS) assert.equal(typeof cast[t], 'string', `${name}.${t}`);
   }
   assert.ok(!JSON.stringify(buildStory(DEFAULT_CAST)).includes('{{'));
+});
+
+test('the airline story is about running an airline; the other verticals keep the generic wording', () => {
+  const air = buildStory(VERTICALS.airlines);
+  const generic = rawStory();
+  assert.ok(air.intro.includes(AIRLINE.name) && /holiday peak/.test(air.intro), air.intro);
+  assert.equal(air.scenarios.length, generic.scenarios.length);
+  air.scenarios.forEach((sc, i) => { assert.equal(sc.commandKey, generic.scenarios[i].commandKey); assert.deepEqual(sc.expect, generic.scenarios[i].expect); });
+  assert.ok(air.scenarios.some((sc) => sc.say.includes(AIRLINE.loyaltyProgram)), 'names the loyalty programme');
+  assert.ok(/check-in kiosk/.test(JSON.stringify(air.scenarios)) && /gate agent/.test(JSON.stringify(air.scenarios)));
+  assert.equal(air.talkTrack.find((x) => x.title === 'Open').say.startsWith(`This is ${AIRLINE.name}, six weeks`), true);
+  for (const v of ['banking', 'healthcare', 'retail']) assert.deepEqual(rawStory(v), generic, v);
+  assert.deepEqual(findRetiredNames(JSON.stringify(air)), []);
+});
+
+test('vertical wording only names scenarios and talk-track steps that exist', () => {
+  const ids = new Set(SCENARIOS.map((s) => s.id)); const titles = new Set(TALK_TRACK.map((t) => t.title));
+  for (const [v, o] of Object.entries(VERTICAL_STORY)) {
+    assert.ok(Object.hasOwn(VERTICALS, v), v);
+    for (const k of Object.keys(o.scenarios || {})) assert.ok(ids.has(k), `${v}: unknown scenario ${k}`);
+    for (const k of Object.keys(o.talkTrack || {})) assert.ok(titles.has(k), `${v}: unknown talk-track step ${k}`);
+  }
 });
 
 test('an undefined token is caught', () => {
