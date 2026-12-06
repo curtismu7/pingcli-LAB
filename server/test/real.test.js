@@ -52,6 +52,30 @@ test('scrubber: every split point of the secret across chunks is caught; JSON-es
   assert.equal(none.push('abc') + none.flush(), 'abc');
 });
 
+test('scrubber: string values under a secret key (clientSecret, client_secret, secret, password) are redacted, at every split point', () => {
+  const v = 'IdP-s3cret"\\value-0123456789abcdef'; // JSON-escaped inside the output below
+  const text = `{\n  "name": "Google",\n  "clientSecret": ${JSON.stringify(v)},\n  "clientSecretExpiresAt": "keep",\n  "registration": {"client_secret":"abc12345","secret" : "def67890","password":"ghi","enabled":true},\n  "secret": true\n}\n`;
+  const want = `{\n  "name": "Google",\n  "clientSecret": "${REDACTED}",\n  "clientSecretExpiresAt": "keep",\n  "registration": {"client_secret":"${REDACTED}","secret" : "${REDACTED}","password":"${REDACTED}","enabled":true},\n  "secret": true\n}\n`;
+  for (let i = 0; i <= text.length; i++) {
+    const s = createScrubber([]);
+    assert.equal(s.push(text.slice(0, i)) + s.push(text.slice(i)) + s.flush(), want, `split ${i}`);
+  }
+  // A long line released in parts never lets a secret value through, wherever the pair falls.
+  const pair = `"clientSecret":${JSON.stringify(v)}`;
+  for (const pad of [65_536 - 40, 65_536 - 5, 65_536 + 3, 65_536 + 20]) {
+    const line = `${'a'.repeat(pad)}${pair}${'b'.repeat(70_000)}`;
+    for (const at of [pad - 1, pad + 5, pad + 20, pad + pair.length - 2, line.length]) {
+      const s = createScrubber([]);
+      const out = s.push(line.slice(0, at)) + s.push(line.slice(at)) + s.flush();
+      assert.ok(!out.includes('IdP-s3cret') && !out.includes('0123456789abcdef'), `pad ${pad} at ${at}`);
+      assert.ok(out.includes(`"clientSecret":"${REDACTED}"`), `pad ${pad} at ${at}`);
+    }
+  }
+  // Output cut off inside a value (the byte cap): flush still hides the partial value.
+  const cut = createScrubber([]);
+  assert.equal(cut.push('{"clientSecret": "abcd') + cut.flush(), `{"clientSecret": "${REDACTED}`);
+});
+
 test('scrubber forms: Basic-header base64(id:secret), URL- and form-encoded values are all redacted', () => {
   const id = 'client id/1'; const secret = 'p@ss word+=/x';
   const s = createScrubber(secretForms(id, secret));

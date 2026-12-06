@@ -27,24 +27,43 @@ export const REDACTED = '[redacted]';
 // interleaved) and holds back the unfinished line; a very long unfinished line is released except for a tail that could
 // be the start of a secret split across chunks.
 export const LONG_LINE = 64 * 1024;
+// String values under these JSON keys are hidden whatever they hold: PingOne returns other clients' secrets in clear
+// (an identity provider's clientSecret, seen in a tenant run on 2026-12-06), and the lab never knows those values.
+export const SECRET_KEYS = Object.freeze(['clientSecret', 'client_secret', 'secret', 'password']);
+const KEYS = SECRET_KEYS.join('|');
+const KEY_START = new RegExp(`"(?:${KEYS})"\\s*:\\s*"`, 'g');
+const KEY_VALUE = new RegExp(`("(?:${KEYS})"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*"`, 'g');
+const KEY_VALUE_AT = new RegExp(KEY_VALUE.source, 'y');
+const KEY_OPEN = new RegExp(`("(?:${KEYS})"\\s*:\\s*)"(?:[^"\\\\]|\\\\.)*\\\\?$`); // a value still open at the end
+const KEY_HOLD = Math.max(...SECRET_KEYS.map((k) => k.length)) + 16;
 export function createScrubber(values) {
   const needles = [...new Set(values.filter((v) => typeof v === 'string' && v.length >= 4).flatMap((v) => [v, JSON.stringify(v).slice(1, -1)]))]
     .sort((a, b) => b.length - a.length);
-  const hold = needles.length ? Math.max(...needles.map((n) => n.length)) - 1 : 0;
+  const hold = Math.max(needles.length ? Math.max(...needles.map((n) => n.length)) - 1 : 0, KEY_HOLD);
   let buf = '';
-  const clean = (s) => needles.reduce((acc, n) => acc.split(n).join(REDACTED), s);
+  const clean = (s) => needles.reduce((acc, n) => acc.split(n).join(REDACTED), s).replace(KEY_VALUE, `$1"${REDACTED}"`);
+  // A long line is released in parts: never cut through a secret key or its value; cut before the key instead.
+  const safeCut = (cut) => {
+    for (const m of buf.matchAll(KEY_START)) {
+      if (m.index >= cut) break;
+      KEY_VALUE_AT.lastIndex = m.index;
+      const closed = KEY_VALUE_AT.exec(buf);
+      if (!closed || m.index + closed[0].length > cut) return m.index;
+    }
+    return cut;
+  };
   return {
     push(text) {
       buf = clean(buf + text);
       const nl = buf.lastIndexOf('\n');
       let cut = nl + 1;
-      if (buf.length - cut > LONG_LINE) cut = buf.length - hold;
+      if (buf.length - cut > LONG_LINE) cut = safeCut(buf.length - hold);
       if (cut <= 0) return '';
       const out = buf.slice(0, cut);
       buf = buf.slice(cut);
       return out;
     },
-    flush() { const out = clean(buf); buf = ''; return out; },
+    flush() { const out = clean(buf).replace(KEY_OPEN, `$1"${REDACTED}`); buf = ''; return out; },
     clean,
   };
 }
