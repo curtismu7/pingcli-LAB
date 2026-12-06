@@ -49,8 +49,9 @@ export default function App() {
   const [fontStep, setFontStep] = useState(() => { try { const f = localStorage.getItem("pingcli-lab.font"); return ["S", "M", "L"].includes(f) ? f : "M"; } catch { return "M"; } });
   useEffect(() => {
     const dark = theme === "dark" || (theme === "auto" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-    if (dark) document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
-    if (theme !== "auto") { try { localStorage.setItem("pingcli-lab.theme", theme); } catch { /* blocked */ } }
+    // Always name the theme: the shared sheet goes dark under prefers-color-scheme: dark unless data-theme="light" is set.
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    try { if (theme === "auto") localStorage.removeItem("pingcli-lab.theme"); else localStorage.setItem("pingcli-lab.theme", theme); } catch { /* blocked */ }
   }, [theme]);
   useEffect(() => {
     applyFontSize(fontStep);

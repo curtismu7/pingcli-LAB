@@ -197,6 +197,20 @@ describe("shell, Real-or-mock modal and mode", () => {
     expect(document.documentElement.dataset.theme).not.toBe(first);
     expect(localStorage.getItem("pingcli-lab.theme")).toBe(document.documentElement.dataset.theme);
   });
+
+  test("Light wins over a dark system setting, and Auto forgets the saved choice", async () => {
+    // the shared sheet turns dark under prefers-color-scheme: dark unless <html data-theme="light">
+    vi.stubGlobal("matchMedia", (q) => ({ matches: /dark/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
+    render(<App />);
+    await screen.findByTestId("mode-select");
+    const select = screen.getByTestId("theme-select");
+    fireEvent.change(select, { target: { value: "light" } });
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem("pingcli-lab.theme")).toBe("light");
+    fireEvent.change(select, { target: { value: "auto" } });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("pingcli-lab.theme")).toBeNull();
+  });
 });
 
 describe("running a command", () => {
