@@ -37,8 +37,9 @@ export const SECRET_KEYS = Object.freeze(['clientSecret', 'client_secret', 'secr
 const K = `(?:${SECRET_KEYS.join('|')})`;
 const LB = String.raw`(?<=(?:^|[^\\])(?:\\\\)*)`; // the quote is not itself escaped
 const START = new RegExp(String.raw`${LB}(?:"${K}"\s*:\s*"|\\"${K}\\"\s*:\s*\\")`, 'g');
-const PENDING = new RegExp(String.raw`${LB}\\?"${K}\\?"\s*(?::\s*)?$`);
-const LONG_WS = new RegExp(String.raw`(${LB}\\?"${K}\\?"(?:\s*:)?)(\s{64})\s+`, 'g');
+const PENDING = new RegExp(String.raw`${LB}\\?"${K}\\?"\s*(?::\s*\\?)?$`); // key seen, value not started (or only its \\)
+const LONG_WS_KEY = new RegExp(String.raw`(${LB}\\?"${K}\\?")(\s{64})\s+`, 'g');
+const LONG_WS_COLON = new RegExp(String.raw`(${LB}\\?"${K}\\?"\s*:)(\s{64})\s+`, 'g');
 const KEY_HOLD = 128;
 const newState = (start) => ({ mode: start.startsWith('\\') ? 'escaped' : 'plain', esc: false, outerEsc: false, innerEsc: false, close: '' });
 
@@ -71,7 +72,7 @@ export function createScrubber(values) {
   const hold = Math.max(needles.length ? Math.max(...needles.map((n) => n.length)) - 1 : 0, KEY_HOLD);
   let buf = '';
   let drop = null; // { st }: inside a secret value that is being dropped
-  const needleClean = (s) => needles.reduce((acc, n) => acc.split(n).join(REDACTED), s).replace(LONG_WS, '$1$2');
+  const needleClean = (s) => needles.reduce((acc, n) => acc.split(n).join(REDACTED), s).replace(LONG_WS_KEY, '$1$2').replace(LONG_WS_COLON, '$1$2');
   // Every secret value in s becomes the placeholder; one still open at the end is cut there, and its scan state is
   // returned so the caller drops the rest as it comes. Pure: [text, openState | null].
   const redactValues = (s) => {

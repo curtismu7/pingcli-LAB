@@ -104,6 +104,10 @@ test('scrubber review cases: escaped JSON, key and value on two lines, long whit
   assert.equal(run(['{"secret":"abc', 'def\nnext line\n']), `{"secret":"${REDACTED}\nnext line\n`);
   const ws = `[\n  "secret"\n${' '.repeat(64)}]\n`;
   assert.ok(run([ws]).startsWith('[\n  "secret"\n'), 'the newline after a long whitespace run is kept');
+  // Third review: a long line, long whitespace on both sides of the colon, split right after the escaped value's backslash.
+  const third = `{"m":"${'a'.repeat(70_000)}\\"clientSecret\\"${' '.repeat(200)}:${' '.repeat(100)}\\`;
+  assert.ok(!run([third, '"LEAK1\\"}"}\n']).includes('LEAK1'));
+  for (let i = third.length - 400; i <= third.length; i += 7) assert.ok(!run([third.slice(0, i), third.slice(i) + '"LEAK1\\"}"}\n']).includes('LEAK1'), `third split ${i}`);
   // An unclosed secret value up to the byte cap, in 1 KiB chunks: bounded buffer, fast, and nothing of it comes out.
   const s = createScrubber(['some-needle-value']);
   const t0 = Date.now();
