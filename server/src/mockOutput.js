@@ -2,7 +2,7 @@
 // `agent-skills list`, `agent-skills install` and `config list-keys` replay output CAPTURED from the real pingcli 1.2.0
 // binary (pingcliCapture.js, 2026-11-09, no tenant). The tenant commands cannot be captured without a tenant: `pingone api`
 // prints the management-API response under data._embedded.<collection> and `environments list` prints data: [...], as the
-// AI-DEMO2 page and its tests parse them. A tenant run (2026-12-06) confirmed the shape; where Mock differs is in storyData.js FACTS output-shapes.
+// AI-DEMO2 page and its tests parse them. Envelope and field names follow a tenant run on 2026-12-06 (test/realShape.test.js pins them).
 // Every id is a made-up UUID derived from the cast; every host ends in .example.
 import { createHash } from 'node:crypto';
 import { COMMANDS } from './commands.js';
@@ -59,7 +59,7 @@ function collection(cast, name) {
     });
     case 'signOnPolicies': return [['Single_Factor', true, 'Username and password'], ['multi_factor', false, `${cast.castOrg} step-up with MFA`]].map(([polName, isDefault, description], i) => {
       const b = base('signOnPolicies', i);
-      return { ...self('signOnPolicies', b.id), ...b, name: polName, default: isDefault, description, createdAt: AT, updatedAt: AT };
+      return { ...self('signOnPolicies', b.id), ...b, name: polName, default: isDefault, description };
     });
     case 'deviceAuthenticationPolicies': return [['Default MFA Policy', true], [`${cast.castOrg} high assurance`, false]].map(([polName, isDefault], i) => {
       const b = base('deviceAuthenticationPolicies', i);
@@ -70,6 +70,10 @@ function collection(cast, name) {
 }
 
 const json = (v) => `${JSON.stringify(v, null, 2)}\n`;
+// pingcli 1.2.0 wraps every -O json result in this envelope (seen in a tenant run, 2026-12-06); meta varies by command.
+const envelope = (message, data, meta) => ({ schemaVersion: '1.1', status: 'success', message, data, errors: [], meta, warnings: [] });
+// identityProviders is the one list whose data carries no count.
+const NO_COUNT = new Set(['identityProviders']);
 
 // The whole stdout of one command for this cast, plus its exit code. Pure and deterministic.
 export function mockOutput(key, cast) {
@@ -80,14 +84,15 @@ export function mockOutput(key, cast) {
     case 'api': {
       const items = collection(cast, cmd.collection);
       const uri = cmd.uri(env);
-      return { exitCode: 0, text: json({ schemaVersion: '1.1', status: 'success', message: 'Custom request successful', data: { _links: { self: href(uri) }, _embedded: { [cmd.collection]: items }, count: items.length, size: items.length } }) };
+      const data = { _links: { self: href(uri) }, _embedded: { [cmd.collection]: items }, ...(NO_COUNT.has(cmd.collection) ? {} : { count: items.length }), size: items.length };
+      return { exitCode: 0, text: json(envelope('Custom request successful', data, { command: 'pingcli pingone api', duration_ms: 412, api: { httpStatus: 200 } })) };
     }
     case 'envs': return {
       exitCode: 0,
-      text: json({ schemaVersion: '1.0', status: 'success', message: 'Read all successful', data: [
+      text: json(envelope('Read all successful', [
         { _links: { self: href(`environments/${env}`) }, id: env, name: cast.castEnvName, description: `${cast.castOrg} production identities (MOCK)`, region: 'NA', type: 'PRODUCTION', license: { id: mockUuid('license', cast.castHost) }, createdAt: AT, updatedAt: AT },
         { _links: { self: href(`environments/${mockUuid('env-sandbox', cast.castHost)}`) }, id: mockUuid('env-sandbox', cast.castHost), name: `${cast.castEnvName} Sandbox`, description: 'Where the admin tries changes first (MOCK)', region: 'NA', type: 'SANDBOX', license: { id: mockUuid('license', cast.castHost) }, createdAt: AT, updatedAt: AT },
-      ] }),
+      ], { command: 'pingcli pingone environments list', count: 2, duration_ms: 765, resource: 'environments', action: 'list', effect: 'remote_api', api: { httpStatus: 200, requestId: mockUuid('request', cast.castHost) } })),
     };
     case 'keys': return { exitCode: 0, text: CAPTURE.configListKeysText };
     case 'version': return { exitCode: 0, text: `pingcli version ${MOCK_VERSION} (commit: ${createHash('sha1').update('pingcli-lab-mock').digest('hex')})\n` };
