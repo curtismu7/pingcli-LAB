@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VERTICALS } from '../src/cast.js';
+import { AIRLINE, airlineEmail } from '../src/brand/airlineBrand.js';
 import { COMMAND_KEYS } from '../src/commands.js';
 import { MOCK_VERSION, mockChunks, mockEnvId, mockOutput, mockUuid } from '../src/mockOutput.js';
 import { buildReadableView } from '../src/readable.js';
@@ -81,10 +82,10 @@ test('verticals differ; mock UUIDs are stable and v4-shaped; chunks rejoin exact
   assert.deepEqual(mockChunks('short\n'), ['short\n']);
 });
 
-test('the default (airlines) Mock directory is the AirGuard Airlines cast', () => {
+test('the default (airlines) Mock directory is the shared airline cast', () => {
   const j = JSON.parse(mockOutput('pingone_users_list', VERTICALS.airlines).text).data._embedded.users;
   assert.equal(j[0].name.formatted, 'Emma Hartley');
-  assert.match(j[0].email, /^emma\.hartley@airguard\.example$/);
+  assert.equal(j[0].email, airlineEmail('emma.hartley'));
   const envs = JSON.parse(mockOutput('pingone_envs_list', VERTICALS.airlines).text).data;
-  assert.equal(envs[0].name, 'AirGuard Passenger Access');
+  assert.equal(envs[0].name, `${AIRLINE.shortName} Passenger Access`);
 });

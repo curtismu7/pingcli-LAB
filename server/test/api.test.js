@@ -6,6 +6,7 @@ import { installNetguard } from '../src/netguard.js';
 import { parseTraceparent } from '../src/trace.js';
 import { buildReadableView } from '../src/readable.js';
 import { post, rawHttp, readSse, realEnv, withServer } from './helpers.js';
+import { AIRLINE } from '../src/brand/airlineBrand.js';
 
 test('GET /api/health is demo-health/1 and ready; GET only', async () => {
   await withServer(async (url) => {
@@ -203,7 +204,7 @@ test('GET /api/version in Mock is a labelled mock version; story and diagram loa
     assert.ok(d.steps.length >= 5);
     assert.ok(!JSON.stringify(d).includes('{{'));
     const odd = await (await fetch(`${url}/api/story?vertical=__proto__`)).json();
-    assert.match(odd.intro, /AirGuard Airlines/, 'unknown vertical -> default');
+    assert.ok(odd.intro.includes(AIRLINE.name), 'unknown vertical -> default');
   });
 });
 
