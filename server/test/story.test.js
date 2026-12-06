@@ -89,7 +89,7 @@ test('customer.config can only set org, admin, envName and host, as short plain 
 
 test('the tenant facts were checked against a tenant (2026-12-06) and say where Mock differs', () => {
   for (const id of ['pingone-api-path', 'auth-login', 'env-vars-win', 'output-shapes']) assert.equal(FACTS.find((f) => f.id === id).status, 'verified-real', id);
-  assert.match(FACTS.find((f) => f.id === 'output-shapes').text, /Mock .* leaves out errors, meta and warnings/);
+  assert.match(FACTS.find((f) => f.id === 'output-shapes').text, /Mock returns the same envelope/);
 });
 
 // The shared fictional airline (AIRLINE, from the copied brand file) is the default story; the older packs still work.
