@@ -27,7 +27,7 @@ export const FACTS = [
   { id: 'config-keys', status: 'captured', source: 'pingcli 1.2.0, 2026-11-09',
     text: '`config list-keys` prints the valid configuration keys as plain text. Mock replays the captured list.' },
   { id: 'no-shell', status: 'lab', text: 'The lab starts pingcli without a shell, with arguments fixed server-side; a caller can only pick one of 14 keys.' },
-  { id: 'secret-write-only', status: 'lab', text: 'The client secret goes only into a private config file (mode 600); every byte of output is scrubbed of it and of the client id before it is sent.' },
+  { id: 'secret-write-only', status: 'lab', text: 'The client secret goes only into a private config file (mode 600); every byte of output is scrubbed of it and of the client id before it is sent, and so is any value under a clientSecret, client_secret, secret or password key (PingOne returns identity providers\' client secrets in clear).' },
 ];
 
 // Scenarios: one command each, in the order a presenter walks them. `expect` is checked by the doctor against the Mock output.

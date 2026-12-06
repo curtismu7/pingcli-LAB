@@ -52,6 +52,72 @@ test('scrubber: every split point of the secret across chunks is caught; JSON-es
   assert.equal(none.push('abc') + none.flush(), 'abc');
 });
 
+test('scrubber: string values under a secret key (clientSecret, client_secret, secret, password) are redacted, at every split point', () => {
+  const v = 'IdP-s3cret"\\value-0123456789abcdef'; // JSON-escaped inside the output below
+  const text = `{\n  "name": "Google",\n  "clientSecret": ${JSON.stringify(v)},\n  "clientSecretExpiresAt": "keep",\n  "registration": {"client_secret":"abc12345","secret" : "def67890","password":"ghi","enabled":true},\n  "secret": true\n}\n`;
+  const want = `{\n  "name": "Google",\n  "clientSecret": "${REDACTED}",\n  "clientSecretExpiresAt": "keep",\n  "registration": {"client_secret":"${REDACTED}","secret" : "${REDACTED}","password":"${REDACTED}","enabled":true},\n  "secret": true\n}\n`;
+  for (let i = 0; i <= text.length; i++) {
+    const s = createScrubber([]);
+    assert.equal(s.push(text.slice(0, i)) + s.push(text.slice(i)) + s.flush(), want, `split ${i}`);
+  }
+  // A long line released in parts never lets a secret value through, wherever the pair falls.
+  const pair = `"clientSecret":${JSON.stringify(v)}`;
+  for (const pad of [65_536 - 40, 65_536 - 5, 65_536 + 3, 65_536 + 20]) {
+    const line = `${'a'.repeat(pad)}${pair}${'b'.repeat(70_000)}`;
+    for (const at of [pad - 1, pad + 5, pad + 20, pad + pair.length - 2, line.length]) {
+      const s = createScrubber([]);
+      const out = s.push(line.slice(0, at)) + s.push(line.slice(at)) + s.flush();
+      assert.ok(!out.includes('IdP-s3cret') && !out.includes('0123456789abcdef'), `pad ${pad} at ${at}`);
+      assert.ok(out.includes(`"clientSecret":"${REDACTED}"`), `pad ${pad} at ${at}`);
+    }
+  }
+  // Output cut off inside a value (the byte cap): flush still hides the partial value.
+  const cut = createScrubber([]);
+  assert.equal(cut.push('{"clientSecret": "abcd') + cut.flush(), `{"clientSecret": "${REDACTED}`);
+});
+
+test('scrubber review cases: escaped JSON, key and value on two lines, long whitespace, no over-redaction, an open value stays cheap', () => {
+  const run = (parts) => { const s = createScrubber([]); return parts.map((p) => s.push(p)).join('') + s.flush(); };
+  // A response body printed as a string inside an error message (escaped JSON), at every split point.
+  const esc = `${JSON.stringify({ error: JSON.stringify({ clientSecret: 'LEAK2\\"q', other: 'keep' }) })}\n`;
+  for (let i = 0; i <= esc.length; i++) {
+    const out = run([esc.slice(0, i), esc.slice(i)]);
+    assert.ok(!out.includes('LEAK2'), `escaped split ${i}`);
+    assert.equal(JSON.parse(JSON.parse(out).error).clientSecret, REDACTED, `escaped split ${i}`);
+    assert.equal(JSON.parse(JSON.parse(out).error).other, 'keep');
+  }
+  assert.equal(run(['{"clientSecret":\n', '"LEAK1"}\n']), `{"clientSecret":\n"${REDACTED}"}\n`);
+  const pad = 'a'.repeat(70_000);
+  assert.ok(!run([`${pad}"clientSecret"${' '.repeat(40)}`, ': "LEAK3"}\n']).includes('LEAK3'));
+  assert.ok(!run([`${pad}"password":${' '.repeat(40)}`, '"LEAK3b"}\n']).includes('LEAK3b'));
+  assert.ok(!run([`${pad}"secret":${' '.repeat(200_000)}`, '"LEAK3c"}\n']).includes('LEAK3c'));
+  assert.equal(run(['{"x\\"password": "keep"}\n']), '{"x\\"password": "keep"}\n', 'an escaped quote before the key is not a key');
+  assert.equal(run(['{"a":"\\\\","secret":"v"}\n']), `{"a":"\\\\","secret":"${REDACTED}"}\n`, 'an escaped backslash before the quote is');
+  // Second review: escaped values that are cut off or carry an invalid inner escape fail closed; a value that never
+  // closes does not swallow later lines; long whitespace after "secret" used as a value keeps its newline.
+  for (const leak of ['{"error":"response body: {\\"clientSecret\\":\\"TRUNCSECRET","code":400}\n', '{"msg":"{\\"clientSecret\\":\\"ab\\\\\\nLEAKA\\"}"}\n']) {
+    for (let i = 0; i <= leak.length; i++) {
+      const out = run([leak.slice(0, i), leak.slice(i)]);
+      assert.ok(!out.includes('TRUNCSECRET') && !out.includes('LEAKA'), `fail-closed split ${i}: ${out}`);
+    }
+  }
+  assert.equal(run(['{"secret":"abc', 'def\nnext line\n']), `{"secret":"${REDACTED}\nnext line\n`);
+  const ws = `[\n  "secret"\n${' '.repeat(64)}]\n`;
+  assert.ok(run([ws]).startsWith('[\n  "secret"\n'), 'the newline after a long whitespace run is kept');
+  // Third review: a long line, long whitespace on both sides of the colon, split right after the escaped value's backslash.
+  const third = `{"m":"${'a'.repeat(70_000)}\\"clientSecret\\"${' '.repeat(200)}:${' '.repeat(100)}\\`;
+  assert.ok(!run([third, '"LEAK1\\"}"}\n']).includes('LEAK1'));
+  for (let i = third.length - 400; i <= third.length; i += 7) assert.ok(!run([third.slice(0, i), third.slice(i) + '"LEAK1\\"}"}\n']).includes('LEAK1'), `third split ${i}`);
+  // An unclosed secret value up to the byte cap, in 1 KiB chunks: bounded buffer, fast, and nothing of it comes out.
+  const s = createScrubber(['some-needle-value']);
+  const t0 = Date.now();
+  let out = s.push('{"password":"');
+  for (let i = 0; i < 1024; i++) out += s.push('x'.repeat(1024));
+  out += s.push('"}\n') + s.flush();
+  assert.ok(Date.now() - t0 < 1000, `took ${Date.now() - t0} ms`);
+  assert.equal(out, `{"password":"${REDACTED}"}\n`);
+});
+
 test('scrubber forms: Basic-header base64(id:secret), URL- and form-encoded values are all redacted', () => {
   const id = 'client id/1'; const secret = 'p@ss word+=/x';
   const s = createScrubber(secretForms(id, secret));

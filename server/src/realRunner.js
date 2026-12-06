@@ -27,24 +27,92 @@ export const REDACTED = '[redacted]';
 // interleaved) and holds back the unfinished line; a very long unfinished line is released except for a tail that could
 // be the start of a secret split across chunks.
 export const LONG_LINE = 64 * 1024;
+// String values under these JSON keys are hidden whatever they hold: PingOne returns other clients' secrets in clear
+// (an identity provider's clientSecret, seen in a tenant run on 2026-12-06), and the lab never knows those values.
+// Plain JSON ("key": "v") and JSON escaped inside a string (\"key\": \"v\") are both covered. A value still open is
+// replaced at once and the rest of it is dropped as it arrives, so a secret never sits in (or grows) the held buffer;
+// a key whose value has not started yet is held back; whitespace after a key is cut to 64 characters. One scanner decides
+// where a value ends and everything it reads as the value is hidden, so malformed or cut-off values fail closed.
+export const SECRET_KEYS = Object.freeze(['clientSecret', 'client_secret', 'secret', 'password']);
+const K = `(?:${SECRET_KEYS.join('|')})`;
+const LB = String.raw`(?<=(?:^|[^\\])(?:\\\\)*)`; // the quote is not itself escaped
+const START = new RegExp(String.raw`${LB}(?:"${K}"\s*:\s*"|\\"${K}\\"\s*:\s*\\")`, 'g');
+const PENDING = new RegExp(String.raw`${LB}\\?"${K}\\?"\s*(?::\s*\\?)?$`); // key seen, value not started (or only its \\)
+const LONG_WS_KEY = new RegExp(String.raw`(${LB}\\?"${K}\\?")(\s{64})\s+`, 'g');
+const LONG_WS_COLON = new RegExp(String.raw`(${LB}\\?"${K}\\?"\s*:)(\s{64})\s+`, 'g');
+const KEY_HOLD = 128;
+const newState = (start) => ({ mode: start.startsWith('\\') ? 'escaped' : 'plain', esc: false, outerEsc: false, innerEsc: false, close: '' });
+
+// Scan a value for its end; st carries the escape state across chunks. Returns where the text after the value starts
+// (st.close is what to write back after the placeholder), or -1 if the value is still open. A raw newline, or in the
+// escaped form the end of the outer string, also ends it (malformed or cut off): that character is kept.
+function scanClose(text, from, st) {
+  for (let i = from; i < text.length; i++) {
+    const c = text[i];
+    if (c === '\n' || c === '\r') { st.close = ''; return i; }
+    if (st.mode === 'plain') {
+      if (st.esc) st.esc = false;
+      else if (c === '\\') st.esc = true;
+      else if (c === '"') { st.close = '"'; return i + 1; }
+    } else if (st.outerEsc) {
+      st.outerEsc = false;
+      if (c === '"') { if (!st.innerEsc) { st.close = '\\"'; return i + 1; } st.innerEsc = false; }
+      else if (c === '\\') st.innerEsc = !st.innerEsc;
+      else st.innerEsc = false;
+    } else if (c === '\\') st.outerEsc = true;
+    else if (c === '"') { st.close = ''; return i; }
+    else st.innerEsc = false;
+  }
+  return -1;
+}
+
 export function createScrubber(values) {
   const needles = [...new Set(values.filter((v) => typeof v === 'string' && v.length >= 4).flatMap((v) => [v, JSON.stringify(v).slice(1, -1)]))]
     .sort((a, b) => b.length - a.length);
-  const hold = needles.length ? Math.max(...needles.map((n) => n.length)) - 1 : 0;
+  const hold = Math.max(needles.length ? Math.max(...needles.map((n) => n.length)) - 1 : 0, KEY_HOLD);
   let buf = '';
-  const clean = (s) => needles.reduce((acc, n) => acc.split(n).join(REDACTED), s);
+  let drop = null; // { st }: inside a secret value that is being dropped
+  const needleClean = (s) => needles.reduce((acc, n) => acc.split(n).join(REDACTED), s).replace(LONG_WS_KEY, '$1$2').replace(LONG_WS_COLON, '$1$2');
+  // Every secret value in s becomes the placeholder; one still open at the end is cut there, and its scan state is
+  // returned so the caller drops the rest as it comes. Pure: [text, openState | null].
+  const redactValues = (s) => {
+    let out = ''; let pos = 0;
+    const re = new RegExp(START.source, 'g');
+    for (let m = re.exec(s); m; m = re.exec(s)) {
+      const st = newState(m[0]);
+      const at = m.index + m[0].length;
+      const end = scanClose(s, at, st);
+      if (end < 0) return [out + s.slice(pos, at) + REDACTED, { st }];
+      out += s.slice(pos, at) + REDACTED + st.close;
+      pos = end; re.lastIndex = end;
+    }
+    return [out + s.slice(pos), null];
+  };
+  const clean = (s) => redactValues(needleClean(s))[0];
+  const absorb = (s) => { [buf, drop] = redactValues(needleClean(s)); };
   return {
     push(text) {
-      buf = clean(buf + text);
+      if (drop) {
+        const rest = scanClose(text, 0, drop.st);
+        if (rest < 0) text = '';
+        else { text = drop.st.close + text.slice(rest); drop = null; }
+      }
+      if (!drop) absorb(buf + text);
       const nl = buf.lastIndexOf('\n');
       let cut = nl + 1;
       if (buf.length - cut > LONG_LINE) cut = buf.length - hold;
+      const p = PENDING.exec(buf);
+      if (p && p.index < cut) cut = p.index;
       if (cut <= 0) return '';
       const out = buf.slice(0, cut);
       buf = buf.slice(cut);
       return out;
     },
-    flush() { const out = clean(buf); buf = ''; return out; },
+    flush() {
+      if (!drop) absorb(buf);
+      const out = buf; buf = ''; drop = null;
+      return out;
+    },
     clean,
   };
 }
