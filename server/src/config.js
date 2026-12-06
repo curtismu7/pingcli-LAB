@@ -14,6 +14,9 @@ const READ_KEYS = [...SETTING_KEYS, ...Object.values(FALLBACK_KEYS)];
 
 // PINGONE_REGION -> pingcli rootDomain. Anything else is refused, never guessed.
 export const REGION_DOMAINS = Object.freeze({ NA: 'pingone.com', EU: 'pingone.eu', CA: 'pingone.ca', AP: 'pingone.asia', ASIA: 'pingone.asia', AU: 'pingone.com.au', SG: 'pingone.sg' });
+// The family's .env style (com, eu, ca, asia: the root-domain suffix) also works; only com differs from a key above.
+export const REGION_ALIASES = Object.freeze({ COM: 'NA' });
+const regionKey = (r) => { const u = String(r).toUpperCase(); return Object.hasOwn(REGION_ALIASES, u) ? REGION_ALIASES[u] : u; };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CLIENT_ID = /^[A-Za-z0-9._-]{8,128}$/;
 
@@ -58,7 +61,7 @@ export function realProblemFrom(settings, bin) {
   const missing = SETTING_KEYS.filter((k) => !settings[k]);
   if (missing.length) return `Real needs ${missing.join(', ')} in ~/Development/.env (or STANDALONE_ENV, or the Docker environment; the older PINGONE_CLIENT_ID / PINGONE_CLIENT_SECRET names also work). Mock keeps working.`;
   if (!UUID.test(settings.PINGONE_ENVIRONMENT_ID)) return 'PINGONE_ENVIRONMENT_ID must be a UUID. Mock keeps working.';
-  if (!Object.hasOwn(REGION_DOMAINS, settings.PINGONE_REGION.toUpperCase())) return `PINGONE_REGION must be one of ${Object.keys(REGION_DOMAINS).join(', ')}. Mock keeps working.`;
+  if (!Object.hasOwn(REGION_DOMAINS, regionKey(settings.PINGONE_REGION))) return `PINGONE_REGION must be one of ${Object.keys(REGION_DOMAINS).join(', ')} (or com, the same as NA). Mock keeps working.`;
   if (!CLIENT_ID.test(settings.PINGONE_WORKER_CLIENT_ID)) return 'PINGONE_WORKER_CLIENT_ID is not a plain client id. Mock keeps working.';
   if (settings.PINGONE_WORKER_CLIENT_SECRET.length < 8 || /[\u0000-\u001f\u007f]/.test(settings.PINGONE_WORKER_CLIENT_SECRET)) return 'PINGONE_WORKER_CLIENT_SECRET is too short or has control characters. Mock keeps working.';
   if (!bin) return 'Real needs the pingcli binary: the Docker image bakes it; on the host set PINGCLI_BIN to its absolute path or put pingcli on PATH. Mock keeps working.';
@@ -71,8 +74,8 @@ export function realConfigFrom(settings, bin) {
   return {
     bin,
     envId: settings.PINGONE_ENVIRONMENT_ID.toLowerCase(),
-    region: settings.PINGONE_REGION.toUpperCase(),
-    rootDomain: REGION_DOMAINS[settings.PINGONE_REGION.toUpperCase()],
+    region: regionKey(settings.PINGONE_REGION),
+    rootDomain: REGION_DOMAINS[regionKey(settings.PINGONE_REGION)],
     clientId: settings.PINGONE_WORKER_CLIENT_ID,
     clientSecret: settings.PINGONE_WORKER_CLIENT_SECRET,
   };

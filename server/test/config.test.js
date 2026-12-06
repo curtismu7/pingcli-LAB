@@ -23,6 +23,11 @@ test('region maps to the pingcli rootDomain; an unknown region is refused, never
   assert.deepEqual({ ...REGION_DOMAINS }, { NA: 'pingone.com', EU: 'pingone.eu', CA: 'pingone.ca', AP: 'pingone.asia', ASIA: 'pingone.asia', AU: 'pingone.com.au', SG: 'pingone.sg' });
   const bin = stubBin();
   for (const [region, domain] of Object.entries(REGION_DOMAINS)) assert.equal(realConfigFrom({ ...FAKE, PINGONE_REGION: region.toLowerCase() }, bin).rootDomain, domain);
+  // the family's .env style: com, eu, ca, asia
+  for (const [region, key, domain] of [['com', 'NA', 'pingone.com'], ['COM', 'NA', 'pingone.com'], ['eu', 'EU', 'pingone.eu'], ['ca', 'CA', 'pingone.ca'], ['asia', 'ASIA', 'pingone.asia']]) {
+    const cfg = realConfigFrom({ ...FAKE, PINGONE_REGION: region }, bin);
+    assert.equal(cfg.rootDomain, domain, region); assert.equal(cfg.region, key, region);
+  }
   for (const bad of ['US', 'NA1', 'eu-west', 'pingone.com', '']) {
     assert.equal(realConfigFrom({ ...FAKE, PINGONE_REGION: bad }, bin), null, bad);
     assert.ok(realProblemFrom({ ...FAKE, PINGONE_REGION: bad }, bin), bad);
