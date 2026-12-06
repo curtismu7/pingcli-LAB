@@ -104,7 +104,7 @@ export default function App() {
   return (
     <div className={`app${presenter ? " app--presenter" : ""}`}>
       <header className="shell-bar">
-        <span className="shell-brand"><span className="shell-logo" aria-hidden="true">P</span> PingCLI Lab <span className="shell-badge" data-testid="mode-badge">{info ? (real ? "Real" : "Mock") : "..."}</span></span>
+        <span className="shell-brand"><span className="shell-logo" aria-hidden="true">P</span> {story?.cast?.castOrg ? `${story.cast.castOrg} — PingCLI Lab` : "PingCLI Lab"} <span className="shell-badge" data-testid="mode-badge">{info ? (real ? "Real" : "Mock") : "..."}</span></span>
         <nav className="shell-nav" aria-label="Lab sections">
           {TABS.map((t) => <a key={t.id} href={`#${t.id}`} aria-current={tab === t.id ? "page" : undefined} data-testid={`nav-${t.id}`} onClick={(e) => { e.preventDefault(); go(t.id); }}>{t.label}</a>)}
         </nav>

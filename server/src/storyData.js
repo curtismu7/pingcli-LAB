@@ -2,6 +2,8 @@
 // Every product claim carries a status: `observed-in-AI-DEMO2` (named source file; still UNVERIFIED in this lab),
 // `captured` (output of the real pingcli 1.2.0 binary, no tenant, dated), `UNVERIFIED`, or `lab` (a property of this
 // lab's own code, pinned by its tests).
+import { AIRLINE, flightNumber } from './brand/airlineBrand.js';
+
 export const TITLE = 'PingCLI Lab';
 export const INTRO = '{{castAdmin}}, the identity admin at {{castOrg}}, automates the {{castEnvName}} PingOne environment from a terminal with Ping CLI: install, configure, authenticate once, then read users, apps, groups and policies as JSON that a script (or an AI coding agent) can use.';
 
@@ -64,3 +66,25 @@ export const TALK_TRACK = [
   { title: 'Hand it to an agent', say: 'Agent skills turn the CLI into something a coding agent can use safely: install one into a throwaway folder and look at what it would get.' },
   { title: 'Close', say: 'Fourteen allow-listed, read-only commands; no shell, no free-form input, the secret write-only. Switch to Real to run the same thing against your own environment.' },
 ];
+
+// Vertical-specific wording (owner 2026-12-06: the airline story is about running an airline). Same scenarios, commands and
+// checks; only the words change. A vertical without an entry keeps the generic text above. Names come from the brand file.
+export const VERTICAL_STORY = {
+  airlines: {
+    intro: `Six weeks before the holiday peak, {{castAdmin}}, who runs identity for {{castOrg}}, stops clicking through the console and scripts the {{castEnvName}} PingOne environment with Ping CLI: who can sign in at the gates, which apps passengers and crew use, and which policies stand between a check-in kiosk and a boarding pass. Every answer comes back as JSON that the morning check, or an AI coding agent, can read before the first departures.`,
+    scenarios: {
+      'check-the-tool': { say: 'The morning identity check runs at 4 a.m., before the first bank of departures, so {{castAdmin}} pins the Ping CLI build first: the version decides which commands and output shapes that script can rely on.' },
+      'what-can-be-configured': { say: 'Every setting pingcli reads has a key. Four matter for {{castEnvName}}: the worker app\'s client id and secret, the environment id and the root domain. The secret never appears in the script\'s output.' },
+      'where-am-i': { say: 'With one token, {{castAdmin}} lists the environments the worker can see: {{castEnvName}} for passengers and crew, and the sandbox where the check-in kiosk team tests.' },
+      'who-is-in-the-directory': { say: `Before the peak, {{castAdmin}} checks who can sign in: passenger accounts, ${AIRLINE.loyaltyProgram} members, gate agents and crew come back as JSON a script can filter for disabled or stale accounts.` },
+      'what-apps-exist': { title: 'What passengers and crew use', say: `The apps registered for {{castOrg}}: the passenger website, the ${AIRLINE.shortName} mobile app with the boarding pass, the check-in kiosk and the crew scheduling worker. A nightly diff catches an app nobody approved before it reaches a gate.` },
+      'how-people-sign-in': { say: `Sign-on policies decide how a passenger checking in for ${flightNumber(101)} and a gate agent at the podium sign in. {{castAdmin}} reads them before anyone changes them for the peak.` },
+      'who-can-do-what': { title: 'Who can change what', say: 'The disruption desk needs just enough access to rebook passengers when a flight is cancelled, and no more. The built-in roles are not environment-scoped, so this is the one command whose URI has no environment id.' },
+      'hand-it-to-an-agent': { say: '{{castAdmin}} hands the 4 a.m. check to a coding agent. Ping CLI ships agent skills, so the agent drives the same allow-listed commands and reports what changed overnight.' },
+    },
+    talkTrack: {
+      Open: `This is {{castOrg}}, six weeks before the holiday peak. {{castAdmin}} wants the morning identity check for {{castEnvName}} scripted, not clicked through the console. Ping CLI is the tool. The modal that opens the page says whether we are in Mock or Real.`,
+      'Read the directory': 'Run List users. The raw JSON streams in, then the easy-read table picks the useful columns: the same JSON the 4 a.m. script parses to find a gate agent account that should have been disabled.',
+    },
+  },
+};

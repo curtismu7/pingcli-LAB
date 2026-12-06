@@ -49,6 +49,8 @@ export const VERTICALS = {
   },
 };
 export const DEFAULT_VERTICAL = AIRLINE.vertical;
+// Each pack names its own vertical, so the story can pick that vertical's wording (storyData VERTICAL_STORY).
+for (const [id, pack] of Object.entries(VERTICALS)) pack.vertical = id;
 export const DEFAULT_CAST = VERTICALS[DEFAULT_VERTICAL];
 export const CAST_TOKENS = ['castOrg', 'castAdmin', 'castEnvName', 'castHost'];
 

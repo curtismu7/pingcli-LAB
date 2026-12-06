@@ -55,7 +55,7 @@ export async function runChecks({ env = process.env, cast = DEFAULT_CAST, settin
   add('scenarios', raw.scenarios.length >= 5 && !wrong.length ? 'pass' : 'fail', wrong.length ? `scenarios that do not show what they claim: ${wrong.join(', ')}` : `${raw.scenarios.length} scenarios each show what they claim`);
   const unlabelled = raw.facts.filter((f) => !['observed-in-AI-DEMO2', 'captured', 'UNVERIFIED', 'lab'].includes(f.status));
   add('facts-labelled', unlabelled.length ? 'fail' : 'pass', unlabelled.length ? 'a fact has no status label' : 'every fact is labelled observed-in-AI-DEMO2, captured, UNVERIFIED or lab');
-  const text = JSON.stringify([raw, DIAGRAM_NAMES.map((n) => rawDiagram(n))]);
+  const text = JSON.stringify([raw, Object.keys(VERTICALS).map((v) => rawStory(v)), DIAGRAM_NAMES.map((n) => rawDiagram(n))]);
   const holes = unfilled(text, DEFAULT_CAST);
   add('story-tokens', holes.length ? 'fail' : 'pass', holes.length ? `unfilled {{tokens}}: ${[...new Set(holes)].join(', ')}` : 'every {{cast}} token is filled');
   const badVert = Object.entries(VERTICALS).filter(([, v]) => unfilled(text, v).length).map(([k]) => k);

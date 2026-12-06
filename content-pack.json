@@ -133,7 +133,7 @@
     },
     {
       "id": "try-what-apps-exist",
-      "label": "Scenario 5: What apps exist",
+      "label": "Scenario 5: What passengers and crew use",
       "description": "An inventory you can diff in CI beats a screenshot of the console.",
       "group": "try-it",
       "action": {
@@ -161,7 +161,7 @@
     },
     {
       "id": "try-who-can-do-what",
-      "label": "Scenario 7: Who can do what",
+      "label": "Scenario 7: Who can change what",
       "description": "Least privilege starts with knowing the roles.",
       "group": "try-it",
       "action": {
@@ -216,42 +216,42 @@
     {
       "id": "S01",
       "title": "Check the tool",
-      "say": "Before Priya Nair automates anything, they check which Ping CLI build is installed: the version pins what the commands and output shapes look like."
+      "say": "The morning identity check runs at 4 a.m., before the first bank of departures, so Priya Nair pins the Ping CLI build first: the version decides which commands and output shapes that script can rely on."
     },
     {
       "id": "S02",
       "title": "What can be configured",
-      "say": "Every setting pingcli reads has a key. The worker client id, secret, environment id and root domain are the four that matter for PingAir Passenger Access."
+      "say": "Every setting pingcli reads has a key. Four matter for PingAir Passenger Access: the worker app's client id and secret, the environment id and the root domain. The secret never appears in the script's output."
     },
     {
       "id": "S03",
       "title": "Where am I",
-      "say": "With a token, Priya Nair lists the environments the worker can see, and finds PingAir Passenger Access and its sandbox."
+      "say": "With one token, Priya Nair lists the environments the worker can see: PingAir Passenger Access for passengers and crew, and the sandbox where the check-in kiosk team tests."
     },
     {
       "id": "S04",
       "title": "Who is in the directory",
-      "say": "The users of PingAir Airlines come back as JSON a script can filter: name, username, email, enabled."
+      "say": "Before the peak, Priya Nair checks who can sign in: passenger accounts, PingAir Miles members, gate agents and crew come back as JSON a script can filter for disabled or stale accounts."
     },
     {
       "id": "S05",
-      "title": "What apps exist",
-      "say": "The applications registered for PingAir Airlines: web, mobile, single-page and the worker this lab itself uses."
+      "title": "What passengers and crew use",
+      "say": "The apps registered for PingAir Airlines: the passenger website, the PingAir mobile app with the boarding pass, the check-in kiosk and the crew scheduling worker. A nightly diff catches an app nobody approved before it reaches a gate."
     },
     {
       "id": "S06",
       "title": "How people sign in",
-      "say": "Sign-on policies decide how PingAir Airlines users authenticate; the default is the one most people hit."
+      "say": "Sign-on policies decide how a passenger checking in for PGA101 and a gate agent at the podium sign in. Priya Nair reads them before anyone changes them for the peak."
     },
     {
       "id": "S07",
-      "title": "Who can do what",
-      "say": "The built-in roles are not environment-scoped, so this is the one command whose URI has no environment id."
+      "title": "Who can change what",
+      "say": "The disruption desk needs just enough access to rebook passengers when a flight is cancelled, and no more. The built-in roles are not environment-scoped, so this is the one command whose URI has no environment id."
     },
     {
       "id": "S08",
       "title": "Hand it to an agent",
-      "say": "Ping CLI ships agent skills: instructions a coding agent can load so it drives pingcli for Priya Nair correctly."
+      "say": "Priya Nair hands the 4 a.m. check to a coding agent. Ping CLI ships agent skills, so the agent drives the same allow-listed commands and reports what changed overnight."
     }
   ]
 }
