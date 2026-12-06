@@ -14,8 +14,8 @@
     { "id": "lab", "label": "Lab server (loopback, allow-list)", "group": "lab", "x": 300, "y": 120, "sub": ["14 fixed commands", "no shell", "secret scrubbed from output"] },
     { "id": "profile", "label": "Private profile (config.yaml, mode 600)", "group": "lab", "x": 300, "y": 300 },
     { "id": "pingcli", "label": "pingcli 1.2.0", "group": "cli", "x": 600, "y": 120 },
-    { "id": "auth", "label": "Token endpoint", "group": "pingone", "x": 900, "y": 0 },
-    { "id": "api", "label": "Management API", "group": "pingone", "x": 900, "y": 240 }
+    { "id": "auth", "label": "PingOne, PingFederate, AIC", "sub": ["Token endpoint"], "group": "pingone", "x": 900, "y": 0 },
+    { "id": "api", "label": "PingOne, PingFederate, AIC", "sub": ["Management API"], "group": "pingone", "x": 900, "y": 240 }
   ],
   "edges": [
     { "source": "browser", "target": "lab", "label": "GET /api/stream?commandKey=..." },
