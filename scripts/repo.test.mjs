@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AIRLINE } from '../server/src/brand/airlineBrand.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -28,6 +29,13 @@ test('the shelf entry is valid and portable: relative composeFile, loopback url,
 test('customer.config.json is git-ignored, and its example only sets the four cast values', () => {
   assert.match(read('.gitignore'), /^customer\.config\.json$/m);
   assert.deepEqual(Object.keys(JSON.parse(read('customer.config.example.json')).cast).sort(), ['admin', 'envName', 'host', 'org']);
+});
+
+test('the customer.config example names the airline from the shared brand file', () => {
+  const { cast } = JSON.parse(read('customer.config.example.json'));
+  assert.equal(cast.org, AIRLINE.name);
+  assert.equal(cast.envName, `${AIRLINE.shortName} Passenger Access`);
+  assert.equal(cast.host, AIRLINE.host);
 });
 
 test('README declares the tier and the honest attributions; no observability identity is left', () => {
