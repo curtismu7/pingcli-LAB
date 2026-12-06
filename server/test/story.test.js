@@ -8,6 +8,7 @@ import { BANNER, FACTS, SCENARIOS } from '../src/storyData.js';
 import { rawDiagram } from '../src/diagramData.js';
 import { COMMAND_KEYS } from '../src/commands.js';
 import { mockOutput } from '../src/mockOutput.js';
+import { AIRLINE, RETIRED_AIRLINE_NAMES, findRetiredNames } from '../src/brand/airlineBrand.js';
 
 test('every {{token}} in the story and the diagram is defined in every vertical pack; four verticals', () => {
   assert.deepEqual(Object.keys(VERTICALS), ['banking', 'healthcare', 'retail', 'airlines']);
@@ -66,26 +67,40 @@ test('the tenant-command shapes stay UNVERIFIED until the owner runs Real', () =
   assert.equal(FACTS.find((f) => f.id === 'output-shapes').status, 'UNVERIFIED');
 });
 
-// AirGuard Airlines (a fictional airline) is the default story; the older packs still work.
+// The shared fictional airline (AIRLINE, from the copied brand file) is the default story; the older packs still work.
 const RETIRED_NAMES = /Meridian|Northwind|Fabrikam|Contoso|Harbor|Vellum|Skyline|Tessera|Larkspur|Jordan Ellis|Dana Okafor|Sam Whitfield/i;
 
-test('the default vertical is airlines: AirGuard Airlines, host airguard', () => {
+test('the default vertical is airlines: the shared airline brand and host', () => {
   assert.equal(DEFAULT_VERTICAL, 'airlines');
   assert.equal(DEFAULT_CAST, VERTICALS.airlines);
-  assert.equal(DEFAULT_CAST.castOrg, 'AirGuard Airlines');
-  assert.equal(DEFAULT_CAST.castHost, 'airguard');
-  assert.equal(fill('{{castOrg}}', DEFAULT_CAST), 'AirGuard Airlines');
+  assert.equal(DEFAULT_CAST.castOrg, AIRLINE.name);
+  assert.equal(DEFAULT_CAST.castHost, AIRLINE.host);
+  assert.equal(`${DEFAULT_CAST.castHost}.example`, AIRLINE.emailDomain, 'Mock emails land on the shared email domain');
+  assert.equal(fill('{{castOrg}}', DEFAULT_CAST), AIRLINE.name);
   assert.equal(verticalFrom(undefined), 'airlines');
   assert.equal(verticalFrom('__proto__'), 'airlines', 'an unknown id falls back to the airline default');
   assert.equal(verticalFrom('retail'), 'retail', 'a saved retail config keeps working');
-  assert.equal(loadCast(null, 'finance').castOrg, 'AirGuard Airlines', 'an unknown id does not crash');
+  assert.equal(loadCast(null, 'finance').castOrg, AIRLINE.name, 'an unknown id does not crash');
 });
 
 test('the airline run (story, talk track, diagram, every command output, seed) names no retired brand', () => {
   const cast = loadCast(null);
   const rendered = JSON.stringify([buildStory(cast), renderTalkTrackMarkdown(cast), JSON.parse(fill(JSON.stringify(rawDiagram('pingcli-flow')), cast)), COMMAND_KEYS.map((k) => mockOutput(k, cast).text), cast.seed]);
-  assert.ok(rendered.includes('AirGuard Airlines'));
+  assert.ok(rendered.includes(AIRLINE.name));
   assert.doesNotMatch(rendered, RETIRED_NAMES);
+  assert.deepEqual(findRetiredNames(rendered), []);
+});
+
+test('a colleague customer.config that still names the old airline keeps winning over the default', () => {
+  const file = new URL('../../.tmp-cast.json', import.meta.url).pathname;
+  const old = RETIRED_AIRLINE_NAMES[0];
+  fs.writeFileSync(file, JSON.stringify({ cast: { org: old } }));
+  try {
+    const cast = loadCast(file);
+    assert.equal(cast.castOrg, old, 'the override is the colleague\'s choice');
+    assert.equal(cast.castHost, AIRLINE.host, 'values the file does not set keep the shared brand');
+    assert.ok(JSON.stringify(buildStory(cast)).includes(old));
+  } finally { fs.rmSync(file, { force: true }); }
 });
 
 test('each older pack still renders its own brand and none of the airline brand', () => {
@@ -93,6 +108,7 @@ test('each older pack still renders its own brand and none of the airline brand'
     const cast = loadCast(null, id);
     const rendered = JSON.stringify([buildStory(cast), COMMAND_KEYS.map((k) => mockOutput(k, cast).text)]);
     assert.ok(rendered.includes(brand), id);
-    assert.doesNotMatch(rendered, /AirGuard|airguard/, id);
+    assert.ok(!rendered.includes(AIRLINE.shortName) && !rendered.includes(AIRLINE.emailDomain), id);
+    assert.deepEqual(findRetiredNames(rendered), [], id);
   }
 });

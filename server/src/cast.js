@@ -4,6 +4,7 @@
 // Each vertical also carries a `seed` (users, apps, groups, populations) that only the Mock output reads; every name is made up.
 import fs from 'node:fs';
 import { scanHosts } from './safety.js';
+import { AIRLINE } from './brand/airlineBrand.js';
 
 const TOKEN = /\{\{(\w+)\}\}/g;
 const MAX_CAST = 40;
@@ -38,16 +39,16 @@ export const VERTICALS = {
     },
   },
   airlines: {
-    castOrg: 'AirGuard Airlines', castAdmin: 'Priya Nair', castEnvName: 'AirGuard Passenger Access', castHost: 'airguard',
+    castOrg: AIRLINE.name, castAdmin: 'Priya Nair', castEnvName: `${AIRLINE.shortName} Passenger Access`, castHost: AIRLINE.host,
     seed: {
       users: [['Emma', 'Hartley'], ['Noah', 'Reyes'], ['Priya', 'Nair'], ['Grace', 'Okafor'], ['Alice', 'Chen']],
-      apps: [['Passenger Web', 'WEB_APP'], ['AirGuard Mobile App', 'NATIVE_APP'], ['Check-in Kiosk SPA', 'SINGLE_PAGE_APP'], ['Crew Scheduling Worker', 'WORKER']],
+      apps: [['Passenger Web', 'WEB_APP'], [`${AIRLINE.shortName} Mobile App`, 'NATIVE_APP'], ['Check-in Kiosk SPA', 'SINGLE_PAGE_APP'], ['Crew Scheduling Worker', 'WORKER']],
       groups: [['Gate Agents', 'Agents at the departure gates'], ['Gold Tier Members', 'Frequent flyers in the top loyalty tier'], ['Disruption Desk', 'Rebook passengers when flights are cancelled']],
       populations: [['Passengers', 'Passenger accounts'], ['Crew and Staff', 'Staff identities']],
     },
   },
 };
-export const DEFAULT_VERTICAL = 'airlines';
+export const DEFAULT_VERTICAL = AIRLINE.vertical;
 export const DEFAULT_CAST = VERTICALS[DEFAULT_VERTICAL];
 export const CAST_TOKENS = ['castOrg', 'castAdmin', 'castEnvName', 'castHost'];
 

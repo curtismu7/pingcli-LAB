@@ -26,7 +26,7 @@ Shared code vendored, never imported: `web/src/evidence/` and `server/src/vendor
 
 ## Modes (rule 19: Mock, Real and a runtime toggle)
 
-**Mock (the default when Real is not configured; no tenant, no credentials, no network).** No binary runs. Every command plays canned output shaped like pingcli 1.2.0 output, flavoured by the chosen vertical (airlines, the default: AirGuard Airlines, a fictional airline; banking; healthcare; retail), with made-up UUIDs and `.example` hosts, streamed in a few chunks so it feels live. Every response says `source: "mock"`, and the token request is simulated.
+**Mock (the default when Real is not configured; no tenant, no credentials, no network).** No binary runs. Every command plays canned output shaped like pingcli 1.2.0 output, flavoured by the chosen vertical (airlines, the default: PingAir Airlines, a fictional airline whose name comes from the shared brand file `server/src/brand/airlineBrand.js`; banking; healthcare; retail), with made-up UUIDs and `.example` hosts, streamed in a few chunks so it feels live. Every response says `source: "mock"`, and the token request is simulated. A `customer.config.json` beside the compose file (git-ignored; see `customer.config.example.json`) overrides the cast's four display strings and always wins, so an older copy that still sets the previous airline name keeps showing that name: delete the file, or its `cast` values, to get the default back.
 
 **Real (owner-run).** Runs the real `pingcli` binary against your own PingOne environment with worker client credentials:
 
